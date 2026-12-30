@@ -1,0 +1,55 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/world/background.tscn" id="2_bg"]
+[ext_resource type="PackedScene" path="res://scenes/world/field.tscn" id="3_field"]
+[ext_resource type="PackedScene" path="res://scenes/world/paddle_player.tscn" id="4_player"]
+[ext_resource type="PackedScene" path="res://scenes/world/paddle_ai.tscn" id="5_ai"]
+[ext_resource type="PackedScene" path="res://scenes/world/ball.tscn" id="6_ball"]
+[ext_resource type="PackedScene" path="res://scenes/world/particles.tscn" id="7_particles"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="8_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu.tscn" id="9_menu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="10_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_over.tscn" id="11_over"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Background" parent="." instance=ExtResource("2_bg")]
+
+[node name="Field" parent="." instance=ExtResource("3_field")]
+unique_name_in_owner = true
+
+[node name="PlayerPaddle" parent="." instance=ExtResource("4_player")]
+unique_name_in_owner = true
+
+[node name="AIPaddle" parent="." instance=ExtResource("5_ai")]
+unique_name_in_owner = true
+
+[node name="Ball" parent="." instance=ExtResource("6_ball")]
+unique_name_in_owner = true
+
+[node name="Particles" parent="." instance=ExtResource("7_particles")]
+unique_name_in_owner = true
+
+[node name="Camera2D" type="Camera2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(576, 324)
+
+[node name="UI" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="HUD" parent="UI" instance=ExtResource("8_hud")]
+unique_name_in_owner = true
+visible = false
+
+[node name="Menu" parent="UI" instance=ExtResource("9_menu")]
+unique_name_in_owner = true
+
+[node name="PauseMenu" parent="UI" instance=ExtResource("10_pause")]
+unique_name_in_owner = true
+visible = false
+
+[node name="GameOverMenu" parent="UI" instance=ExtResource("11_over")]
+unique_name_in_owner = true
+visible = false
