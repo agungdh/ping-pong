@@ -97,7 +97,7 @@ Proyek ini open source dengan lisensi **MIT** dan harus tetap bebas masalah lega
 ## Build & Rilis
 
 - Workflow: `.github/workflows/build.yml`; definisi preset ekspor: `export_presets.cfg`.
-- Runner native tanpa QEMU: `ubuntu-24.04` (Linux x86_64/x86_32, Web, Android), `ubuntu-24.04-arm` (Linux arm64/arm32), `windows-2025` (Windows x86_64/x86_32), `windows-11-arm` (Windows arm64). Target 32-bit di-export oleh Godot native di runner terdekat, bukan emulasi.
+- Runner native tanpa QEMU: `ubuntu-26.04` (Linux x86_64/x86_32, Web, Android), `ubuntu-26.04-arm` (Linux arm64/arm32), `windows-2025` (Windows x86_64/x86_32), `windows-11-arm` (Windows arm64). Target 32-bit di-export oleh Godot native di runner terdekat, bukan emulasi.
 - Trigger tes: `push` semua branch, `pull_request`, `workflow_dispatch` → hasil hanya jadi artifact workflow (versi `0.0.0-dev.<run_number>`).
 - Trigger rilis: event `release: [published]` dengan tag SemVer `vX.Y.Z` (opsional suffix prerelease/build) → build semua target lalu upload 9 zip `neon-pong-<versi>-<target>.zip` ke release lewat `gh release upload`.
 - Android memakai JDK 17 + Android SDK (cmdline-tools, `platform-tools`, `build-tools;36.1.0`, `platforms;android-36`) dan APK universal untuk 4 ABI. Project setting `rendering/textures/vram_compression/import_etc2_astc=true` wajib aktif untuk ekspor Android.

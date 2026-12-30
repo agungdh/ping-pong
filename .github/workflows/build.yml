@@ -21,7 +21,7 @@ env:
 jobs:
   meta:
     name: Tentukan versi
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       is_release: ${{ steps.version.outputs.is_release }}
@@ -61,37 +61,37 @@ jobs:
       matrix:
         include:
           - target: web
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             editor: linux.x86_64
             preset: Web
             template: web_nothreads_release.zip
             output: build/web/index.html
           - target: android
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             editor: linux.x86_64
             preset: Android
             template: android_release.apk
             output: build/android/neon-pong.apk
           - target: linux-x86_64
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             editor: linux.x86_64
             preset: Linux x86_64
             template: linux_release.x86_64
             output: build/linux-x86_64/neon-pong
           - target: linux-x86_32
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             editor: linux.x86_64
             preset: Linux x86_32
             template: linux_release.x86_32
             output: build/linux-x86_32/neon-pong
           - target: linux-arm64
-            os: ubuntu-24.04-arm
+            os: ubuntu-26.04-arm
             editor: linux.arm64
             preset: Linux arm64
             template: linux_release.arm64
             output: build/linux-arm64/neon-pong
           - target: linux-arm32
-            os: ubuntu-24.04-arm
+            os: ubuntu-26.04-arm
             editor: linux.arm64
             preset: Linux arm32
             template: linux_release.arm32
@@ -297,7 +297,7 @@ jobs:
     name: Upload ke GitHub Release
     if: github.event_name == 'release' && needs.meta.outputs.is_release == 'true'
     needs: [meta, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       actions: read
