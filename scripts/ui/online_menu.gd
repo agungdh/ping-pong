@@ -24,7 +24,7 @@ var _identity_text := ""
 var _reconnecting := false
 var _reconnect_text := ""
 var _time := 0.0
-var _url_edit: LineEdit
+var _server_url := ""
 var _name_edit: LineEdit
 var _code_edit: LineEdit
 var _cfg := ConfigFile.new()
@@ -32,18 +32,17 @@ var _cfg := ConfigFile.new()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_url_edit = _make_edit("http://localhost:8080", 120, false)
-	_name_edit = _make_edit("Nama kamu", NetConfig.MAX_NAME_LENGTH, false)
+	_name_edit = _make_edit("Nama kamu", NetConfig.MAX_NAME_LENGTH, true)
 	_code_edit = _make_edit("KODE", NetConfig.ROOM_CODE_LENGTH, true)
-	for edit in [_url_edit, _name_edit, _code_edit]:
+	for edit in [_name_edit, _code_edit]:
 		add_child(edit)
 		edit.visible = false
 		edit.text_submitted.connect(_on_edit_submitted.bind(edit))
 	_code_edit.text_changed.connect(_on_code_changed)
 	_cfg.load("user://net.cfg")
-	var saved_url := str(_cfg.get_value("net", "server_url", NetConfig.default_server_url()))
-	var saved_name := str(_cfg.get_value("net", "player_name", "Pemain"))
-	_url_edit.text = saved_url
+	var saved_name := str(_cfg.get_value("net", "player_name", ""))
+	if saved_name.strip_edges().is_empty():
+		saved_name = "Pemain%d" % randi_range(10, 99)
 	_name_edit.text = saved_name
 	visible = false
 	queue_redraw()
@@ -58,9 +57,11 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ PUBLIK ----
 
-func open_connect(message: String = "", is_error: bool = false) -> void:
+func open_connecting(url: String, name_text: String, message: String = "", is_error: bool = false) -> void:
 	screen = Screen.CONNECT
 	_room = {}
+	_server_url = url
+	_name_edit.text = name_text
 	_status_text = message
 	_status_error = is_error
 	_reconnecting = false
@@ -101,9 +102,18 @@ func open_spectate(room: Dictionary) -> void:
 func hide_all() -> void:
 	screen = Screen.NONE
 	visible = false
-	for edit in [_url_edit, _name_edit, _code_edit]:
+	for edit in [_name_edit, _code_edit]:
 		edit.release_focus()
 		edit.visible = false
+
+
+## Nama pemain yang akan dikirim ke server; juga menyimpannya ke user://net.cfg.
+func current_name() -> String:
+	var pname := NetConfig.sanitize_name(_name_edit.text)
+	_name_edit.text = pname
+	_cfg.set_value("net", "player_name", pname)
+	_cfg.save("user://net.cfg")
+	return pname
 
 
 func set_identity(name_text: String, url: String) -> void:
@@ -151,7 +161,7 @@ func _input(event: InputEvent) -> void:
 func _handle_click(pos: Vector2) -> void:
 	match screen:
 		Screen.CONNECT:
-			if _connect_rect().has_point(pos):
+			if _connect_rect().has_point(pos) and _status_error:
 				_submit_connect()
 			elif _back_connect_rect().has_point(pos):
 				Sfx.play("click", 0.9, -4.0)
@@ -159,6 +169,7 @@ func _handle_click(pos: Vector2) -> void:
 		Screen.LOBBY:
 			if _create_rect().has_point(pos):
 				_stop_editing()
+				current_name()
 				Sfx.play("click", 1.2, -4.0)
 				_status_text = ""
 				create_requested.emit()
@@ -185,10 +196,13 @@ func _handle_click(pos: Vector2) -> void:
 
 func _on_edit_submitted(_text: String, edit: LineEdit) -> void:
 	if screen == Screen.CONNECT:
-		_submit_connect()
+		if _status_error:
+			_submit_connect()
 	elif screen == Screen.LOBBY:
 		if edit == _code_edit:
 			_submit_join()
+		elif edit == _name_edit:
+			_code_edit.grab_focus()
 
 
 func _on_code_changed(new_text: String) -> void:
@@ -202,15 +216,10 @@ func _submit_connect() -> void:
 	if not NetConfig.webrtc_available():
 		set_status("Perangkat/build ini belum mendukung WebRTC.", true)
 		return
-	var url := _url_edit.text.strip_edges()
+	var url := _server_url
 	if url.is_empty():
-		set_status("Alamat server belum diisi.", true)
-		return
-	var pname := NetConfig.sanitize_name(_name_edit.text)
-	_name_edit.text = pname
-	_cfg.set_value("net", "server_url", url)
-	_cfg.set_value("net", "player_name", pname)
-	_cfg.save("user://net.cfg")
+		url = NetConfig.default_server_url()
+	var pname := current_name()
 	_stop_editing()
 	Sfx.play("click", 1.2, -4.0)
 	set_status("Menghubungkan ke server...", false)
@@ -223,6 +232,7 @@ func _submit_join() -> void:
 		set_status("Kode room harus %d karakter." % NetConfig.ROOM_CODE_LENGTH, true)
 		return
 	_stop_editing()
+	current_name()
 	Sfx.play("click", 1.1, -4.0)
 	set_status("Bergabung ke room %s..." % code, false)
 	join_requested.emit(code)
@@ -234,13 +244,14 @@ func _submit_watch() -> void:
 		set_status("Kode room harus %d karakter." % NetConfig.ROOM_CODE_LENGTH, true)
 		return
 	_stop_editing()
+	current_name()
 	Sfx.play("click", 1.1, -4.0)
 	set_status("Menonton room %s..." % code, false)
 	watch_requested.emit(code)
 
 
 func _stop_editing() -> void:
-	for edit in [_url_edit, _name_edit, _code_edit]:
+	for edit in [_name_edit, _code_edit]:
 		edit.release_focus()
 
 
@@ -251,27 +262,27 @@ func _cx() -> float:
 
 
 func _connect_rect() -> Rect2:
-	return Rect2(_cx() - 140.0, 408.0, 280.0, 56.0)
+	return Rect2(_cx() - 140.0, 386.0, 280.0, 56.0)
 
 
 func _back_connect_rect() -> Rect2:
-	return Rect2(_cx() - 110.0, 484.0, 220.0, 46.0)
+	return Rect2(_cx() - 110.0, 462.0, 220.0, 46.0)
 
 
 func _create_rect() -> Rect2:
-	return Rect2(_cx() - 220.0, 214.0, 440.0, 58.0)
+	return Rect2(_cx() - 220.0, 244.0, 440.0, 58.0)
 
 
 func _join_rect() -> Rect2:
-	return Rect2(_cx() - 232.0, 390.0, 214.0, 52.0)
+	return Rect2(_cx() - 232.0, 426.0, 214.0, 50.0)
 
 
 func _watch_rect() -> Rect2:
-	return Rect2(_cx() + 18.0, 390.0, 214.0, 52.0)
+	return Rect2(_cx() + 18.0, 426.0, 214.0, 50.0)
 
 
 func _lobby_back_rect() -> Rect2:
-	return Rect2(_cx() - 110.0, 468.0, 220.0, 44.0)
+	return Rect2(_cx() - 110.0, 506.0, 220.0, 42.0)
 
 
 func _ready_rect() -> Rect2:
@@ -293,19 +304,15 @@ func _spectate_leave_rect() -> Rect2:
 
 
 func _layout_edits() -> void:
-	for edit in [_url_edit, _name_edit, _code_edit]:
+	for edit in [_name_edit, _code_edit]:
 		edit.visible = false
-	if screen == Screen.CONNECT:
-		_url_edit.visible = true
-		_url_edit.position = Vector2(_cx() - 260.0, 246.0)
-		_url_edit.size = Vector2(520.0, EDIT_H)
+	if screen == Screen.LOBBY:
 		_name_edit.visible = true
-		_name_edit.position = Vector2(_cx() - 260.0, 326.0)
-		_name_edit.size = Vector2(520.0, EDIT_H)
-	elif screen == Screen.LOBBY:
+		_name_edit.position = Vector2(_cx() - 210.0, 176.0)
+		_name_edit.size = Vector2(420.0, 44.0)
 		_code_edit.visible = true
-		_code_edit.position = Vector2(_cx() - 150.0, 318.0)
-		_code_edit.size = Vector2(300.0, 56.0)
+		_code_edit.position = Vector2(_cx() - 150.0, 350.0)
+		_code_edit.size = Vector2(300.0, 52.0)
 
 
 func _my_slot() -> int:
@@ -364,16 +371,18 @@ func _draw_connect() -> void:
 			Color(GameConfig.COL_PLAYER, 0.35 + pulse * 0.22), 12)
 	UiKit.text(self, "Dedicated server  ·  WebRTC DataChannel (UDP)", cx, 164.0, 16,
 			Color(GameConfig.COL_TEXT, 0.55))
-	UiKit.text(self, "ALAMAT SERVER", cx, 234.0, 13, Color(GameConfig.COL_TEXT, 0.45))
-	UiKit.text(self, "NAMA PEMAIN", cx, 314.0, 13, Color(GameConfig.COL_TEXT, 0.45))
+	UiKit.text(self, "SERVER", cx, 238.0, 13, Color(GameConfig.COL_TEXT, 0.42))
+	UiKit.text(self, _server_url, cx, 270.0, 22, Color(GameConfig.COL_TEXT, 0.9))
+	UiKit.text(self, "Sebagai %s" % NetConfig.sanitize_name(_name_edit.text), cx, 312.0, 15,
+			Color(GameConfig.COL_TEXT, 0.5))
 	var connect_rect := _connect_rect()
-	UiKit.button(self, connect_rect, "HUBUNGKAN", GameConfig.COL_PLAYER,
-			connect_rect.has_point(mouse), 24, true)
+	UiKit.button(self, connect_rect, "COBA LAGI" if _status_error else "MENGHUBUNGKAN...",
+			GameConfig.COL_PLAYER, connect_rect.has_point(mouse) and _status_error, 22, _status_error)
 	var back_rect := _back_connect_rect()
 	UiKit.button(self, back_rect, "KEMBALI", GameConfig.COL_AI, back_rect.has_point(mouse), 20, false)
 	if not _status_text.is_empty():
 		var col: Color = Color(1.0, 0.45, 0.5) if _status_error else Color(GameConfig.COL_TEXT, 0.6)
-		_draw_wrapped(_status_text, 568.0, 760.0, 16, col)
+		_draw_wrapped(_status_text, 550.0, 760.0, 16, col)
 	UiKit.text(self, "Signaling HTTPS hanya sekali di awal  ·  gameplay penuh lewat UDP", cx, 618.0, 13,
 			Color(GameConfig.COL_TEXT, 0.32))
 
@@ -383,14 +392,16 @@ func _draw_lobby() -> void:
 	var cx := _cx()
 	var mouse := get_local_mouse_position()
 	var pulse := 0.5 + 0.5 * sin(_time * 2.4)
-	UiKit.text(self, "LOBI ONLINE", cx, 122.0, 48, GameConfig.COL_TEXT,
+	UiKit.text(self, "LOBI ONLINE", cx, 92.0, 44, GameConfig.COL_TEXT,
 			Color(GameConfig.COL_AI, 0.3 + pulse * 0.2), 10)
 	if not _identity_text.is_empty():
-		UiKit.text(self, _identity_text, cx, 158.0, 15, Color(GameConfig.COL_TEXT, 0.5))
+		UiKit.text(self, _identity_text, cx, 126.0, 14, Color(GameConfig.COL_TEXT, 0.48))
+	UiKit.text(self, "NAMA PEMAIN", cx, 160.0, 12, Color(GameConfig.COL_TEXT, 0.42))
 	var create_rect := _create_rect()
-	UiKit.button(self, create_rect, "BUAT ROOM", GameConfig.COL_PLAYER,
-			create_rect.has_point(mouse), 24, true)
-	UiKit.text(self, "ATAU GABUNG DENGAN KODE ROOM", cx, 306.0, 13, Color(GameConfig.COL_TEXT, 0.42))
+	UiKit.button(self, create_rect, "JADI HOST (BUAT ROOM)", GameConfig.COL_PLAYER,
+			create_rect.has_point(mouse), 22, true)
+	UiKit.text(self, "ATAU MASUK SEBAGAI GUEST / PENONTON DENGAN KODE ROOM", cx, 330.0, 12,
+			Color(GameConfig.COL_TEXT, 0.42))
 	var join_rect := _join_rect()
 	UiKit.button(self, join_rect, "GABUNG", GameConfig.COL_PLAYER, join_rect.has_point(mouse), 20, false)
 	var watch_rect := _watch_rect()
@@ -399,9 +410,9 @@ func _draw_lobby() -> void:
 	UiKit.button(self, back_rect, "PUTUSKAN", GameConfig.COL_AI, back_rect.has_point(mouse), 17, false)
 	if not _status_text.is_empty():
 		var col: Color = Color(1.0, 0.45, 0.5) if _status_error else Color(GameConfig.COL_TEXT, 0.62)
-		_draw_wrapped(_status_text, 558.0, 760.0, 16, col)
-	UiKit.text(self, "Kode room terdiri dari %d karakter huruf/angka." % NetConfig.ROOM_CODE_LENGTH,
-			cx, 610.0, 13, Color(GameConfig.COL_TEXT, 0.32))
+		_draw_wrapped(_status_text, 566.0, 760.0, 15, col)
+	UiKit.text(self, "Host mendapat kode room unik %d karakter untuk dibagikan ke guest." % NetConfig.ROOM_CODE_LENGTH,
+			cx, 614.0, 13, Color(GameConfig.COL_TEXT, 0.32))
 
 
 func _draw_room() -> void:

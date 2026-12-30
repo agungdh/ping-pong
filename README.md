@@ -59,10 +59,26 @@ Jalankan dedicated server (satu proses melayani banyak room):
 godot --headless --path . -- --server --port=8080
 ```
 
-Lalu jalankan dua klien (atau lebih): buka game → **MULTIPLAYER** → isi alamat
-server (default `http://localhost:8080` untuk native, atau origin halaman untuk
-Web) → **HUBUNGKAN**. Satu pemain **BUAT ROOM**, bagikan kode 4 karakter, pemain
-lain **GABUNG**, penonton **TONTON**. Kedua pemain menekan **SIAP** untuk mulai.
+Lalu jalankan dua klien (atau lebih): buka game → **MULTIPLAYER**. Klien otomatis
+tersambung ke server produksi `https://ping-pong.rakawik.my.id` (tanpa perlu
+mengetik alamat server). Di lobi:
+
+- **JADI HOST (BUAT ROOM)** — server membuat kode room unik 4 karakter untuk
+  dibagikan ke guest.
+- Isi kode room lalu **GABUNG** (guest/pemain kedua) atau **TONTON** (penonton,
+  bisa masuk saat pertandingan sudah berjalan).
+- Nama pemain bisa diubah di lobi sebelum membuat/masuk room.
+- Kedua pemain menekan **SIAP** untuk mulai.
+
+Untuk development lokal, arahkan klien native ke server lokal dengan user arg
+`--server-url`:
+
+```bash
+godot --path . -- --server-url=http://localhost:8080
+```
+
+Build Web yang dibuka di `http://localhost` / `http://127.0.0.1` otomatis memakai
+origin halaman tersebut; selain itu memakai server produksi.
 
 Opsi server: `--port=8080`, `--bind=0.0.0.0`, `--stun=stun:host:port`, `--no-stun`.
 Endpoint pemeriksaan: `GET /health`.
@@ -76,7 +92,7 @@ Endpoint pemeriksaan: `GET /health`.
   (CORS `*` dan preflight `OPTIONS` sudah ditangani server):
 
   ```caddyfile
-  pong.example.com {
+  ping-pong.rakawik.my.id {
       reverse_proxy 127.0.0.1:8080
   }
   ```

@@ -345,7 +345,14 @@ func _on_online_requested() -> void:
 	game_over_menu.visible = false
 	_hide_world()
 	online_over.hide_over()
-	online_menu.open_connect()
+	_start_online_connection()
+
+
+func _start_online_connection() -> void:
+	var url := NetConfig.default_server_url()
+	var pname := online_menu.current_name()
+	online_menu.open_connecting(url, pname, "Menghubungkan ke %s..." % url, false)
+	net.connect_to(url, pname)
 
 
 func _on_online_back() -> void:
@@ -361,15 +368,15 @@ func _on_online_connect_requested(url: String, name: String) -> void:
 
 
 func _on_online_create() -> void:
-	net.create_room()
+	net.create_room(online_menu.current_name())
 
 
 func _on_online_join(code: String) -> void:
-	net.join_room(code)
+	net.join_room(code, online_menu.current_name())
 
 
 func _on_online_watch(code: String) -> void:
-	net.watch_room(code)
+	net.watch_room(code, online_menu.current_name())
 
 
 func _on_online_ready(value: bool) -> void:
@@ -426,7 +433,9 @@ func _on_net_final_disconnect() -> void:
 	menu.visible = false
 	pause_menu.visible = false
 	game_over_menu.visible = false
-	online_menu.open_connect("Tidak dapat terhubung ke server, atau koneksi terputus.", true)
+	var url := net.server_url if not net.server_url.is_empty() else NetConfig.default_server_url()
+	online_menu.open_connecting(url, online_menu.current_name(),
+			"Tidak dapat terhubung ke server, atau koneksi terputus.", true)
 
 
 func _on_net_error(message: String) -> void:
@@ -456,7 +465,9 @@ func _on_net_left_room(reason: String) -> void:
 			message = "Room ditutup."
 		online_menu.set_status(message, false)
 	else:
-		online_menu.open_connect()
+		var url := net.server_url if not net.server_url.is_empty() else NetConfig.default_server_url()
+		online_menu.open_connecting(url, online_menu.current_name(),
+				"Tidak dapat terhubung ke server, atau koneksi terputus.", true)
 
 
 func _clear_online_view() -> void:

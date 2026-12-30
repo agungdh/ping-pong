@@ -48,8 +48,10 @@ godot --headless --path . -- --server --port=8080
   `scenes/main.tscn`; uji connect → buat/gabung/tonton → siap → snapshot/event → reconnect
   (tutup `_link` paksa) → keluar/menyerah → rematch. Jangan commit file tes sementara.
 - Di browser, WebRTC butuh secure context (HTTPS) kecuali `localhost`. Untuk uji lokal,
-  jalankan server signaling di origin yang sama dengan halaman Web (atau isi URL server
-  manual di layar connect).
+  jalankan server signaling di origin yang sama dengan halaman Web; klien native bisa
+  diarahkan ke server lokal dengan `-- --server-url=http://localhost:8080`.
+- Server default klien adalah `https://ping-pong.rakawik.my.id` (`NetConfig.DEFAULT_SERVER_URL`);
+  layar multiplayer otomatis connect lalu menampilkan pilihan host / guest / tonton.
 
 ## Struktur & Tanggung Jawab
 

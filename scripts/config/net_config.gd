@@ -4,8 +4,8 @@ extends RefCounted
 ## Konstanta jaringan: port signaling, laju snapshot, batas room, dan waktu tunggu.
 
 const DEFAULT_SIGNAL_PORT := 8080
-const DEFAULT_SERVER_URL := "http://localhost:8080"
-const PROTOCOL_VERSION := 1
+const DEFAULT_SERVER_URL := "https://ping-pong.rakawik.my.id"
+const PROTOCOL_VERSION := 2
 
 const TICK_RATE := 60.0
 const SNAPSHOT_DIVISOR := 2  # kirim snapshot setiap 2 tick simulasi (30 Hz)
@@ -33,13 +33,22 @@ const EVENT_TYPES := ["serve", "wall_hit", "paddle_hit", "goal", "game_over"]
 const VECTOR_KEYS := ["pos", "dir", "vel"]
 
 
-## URL server default: origin halaman untuk build Web, atau localhost untuk native.
+## URL server default: server produksi ping-pong.rakawik.my.id.
+## Bisa di-override lewat user arg `-- --server-url=http://localhost:8080` untuk dev.
+## Build Web yang di-host di localhost memakai origin halaman agar proxy lokal ikut terpakai.
 static func default_server_url() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--server-url="):
+			var override := arg.substr(13).strip_edges()
+			if not override.is_empty():
+				return override
 	if OS.has_feature("web"):
 		var js := "window.location.origin"
 		var origin = JavaScriptBridge.eval(js, true)
-		if origin != null and str(origin) != "null" and str(origin).begins_with("http"):
-			return str(origin)
+		if origin != null:
+			var value := str(origin)
+			if value.begins_with("http://localhost") or value.begins_with("http://127.0.0.1"):
+				return value
 	return DEFAULT_SERVER_URL
 
 

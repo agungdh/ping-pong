@@ -230,7 +230,7 @@ func _handle_control(session, msg: Dictionary) -> void:
 		return
 	match type:
 		NetProtocol.C_CREATE_ROOM:
-			_handle_create_room(session)
+			_handle_create_room(session, data)
 		NetProtocol.C_JOIN_ROOM:
 			_handle_join_room(session, data)
 		NetProtocol.C_WATCH_ROOM:
@@ -291,10 +291,12 @@ func _handle_hello(session, data: Dictionary) -> void:
 	})
 
 
-func _handle_create_room(session) -> void:
+func _handle_create_room(session, data: Dictionary = {}) -> void:
 	if str(session["room"]) != "":
 		_send_error(session, "Kamu sudah berada di sebuah room.")
 		return
+	if data.has("name"):
+		session["name"] = NetConfig.sanitize_name(str(data["name"]))
 	var code := _new_room_code()
 	var room := NetRoom.new(self, code)
 	room.last_activity = Time.get_ticks_msec() / 1000.0
@@ -317,6 +319,8 @@ func _handle_join_room(session, data: Dictionary) -> void:
 	if room.status != NetRoom.STATUS_WAITING:
 		_send_error(session, "Pertandingan sedang berjalan. Pilih Tonton untuk menonton.")
 		return
+	if data.has("name"):
+		session["name"] = NetConfig.sanitize_name(str(data["name"]))
 	var slot := room.add_player(str(session["token"]), str(session["name"]), str(session["id"]))
 	if slot < 0:
 		_send_error(session, "Room sudah penuh.")
@@ -335,6 +339,8 @@ func _handle_watch_room(session, data: Dictionary) -> void:
 	if room == null:
 		_send_error(session, "Room tidak ditemukan. Periksa kembali kodenya.")
 		return
+	if data.has("name"):
+		session["name"] = NetConfig.sanitize_name(str(data["name"]))
 	if not room.add_spectator(str(session["token"]), str(session["name"]), str(session["id"])):
 		_send_error(session, "Slot penonton sudah penuh.")
 		return

@@ -133,16 +133,19 @@ func is_connected_to_server() -> bool:
 	return state == "connected" and _greeted
 
 
-func create_room() -> void:
-	_send_control(NetProtocol.C_CREATE_ROOM, {})
+func create_room(display_name: String = "") -> void:
+	_apply_name(display_name)
+	_send_control(NetProtocol.C_CREATE_ROOM, {"name": player_name})
 
 
-func join_room(code: String) -> void:
-	_send_control(NetProtocol.C_JOIN_ROOM, {"code": NetConfig.sanitize_code(code)})
+func join_room(code: String, display_name: String = "") -> void:
+	_apply_name(display_name)
+	_send_control(NetProtocol.C_JOIN_ROOM, {"code": NetConfig.sanitize_code(code), "name": player_name})
 
 
-func watch_room(code: String) -> void:
-	_send_control(NetProtocol.C_WATCH_ROOM, {"code": NetConfig.sanitize_code(code)})
+func watch_room(code: String, display_name: String = "") -> void:
+	_apply_name(display_name)
+	_send_control(NetProtocol.C_WATCH_ROOM, {"code": NetConfig.sanitize_code(code), "name": player_name})
 
 
 func leave_room() -> void:
@@ -163,6 +166,12 @@ func send_input(seq: int, target_y: float) -> void:
 
 
 # ---------------------------------------------------------------- INTERNAL ----
+
+func _apply_name(display_name: String) -> void:
+	var clean := NetConfig.sanitize_name(display_name)
+	if not display_name.strip_edges().is_empty():
+		player_name = clean
+
 
 func _normalize_url(raw: String) -> String:
 	var url := raw.strip_edges()
