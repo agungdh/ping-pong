@@ -129,7 +129,7 @@ Detail arsitektur dan konvensi ada di [AGENTS.md](AGENTS.md).
 
 ## Versi
 
-Versi proyek ada di `application/config/version` pada `project.godot` (saat ini `0.0.1`) dan ditampilkan di bagian bawah menu utama sebagai `v0.0.1`.
+Versi proyek ada di `application/config/version` pada `project.godot` (saat ini `0.0.2`) dan ditampilkan di bagian bawah menu utama sebagai `v0.0.2`.
 
 ## Build & Rilis (GitHub Actions)
 
