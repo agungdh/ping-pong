@@ -38,6 +38,27 @@ scripts/         script per tanggung jawab (main, world, ui, config, autoload)
 
 Detail arsitektur dan konvensi ada di [AGENTS.md](AGENTS.md).
 
+## Build & Rilis (GitHub Actions)
+
+Workflow `.github/workflows/build.yml` membangun semua target secara paralel di runner native (tanpa QEMU):
+
+- **Web** — wasm32 (tanpa thread, bisa di-host di static hosting biasa)
+- **Android** — satu APK universal berisi `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`
+- **Linux** — `x86_64`, `x86_32`, `arm64`, `arm32`
+- **Windows** — `x86_64`, `x86_32`, `arm64`
+
+Setiap build menghasilkan satu arsip zip di artifact workflow. Build tes berjalan otomatis saat push/PR, atau manual lewat tab **Actions → Build → Run workflow**.
+
+Untuk merilis: buat **Release** di GitHub web UI dengan tag SemVer (contoh `v1.2.3`, `1.2.3`, atau `v1.2.3-rc.1`). Begitu release dipublikasikan, workflow otomatis membangun ulang semua target lalu mengunggah 9 file zip (`neon-pong-<versi>-<target>.zip`) ke halaman release tersebut. Tag yang bukan SemVer valid akan menggagalkan job validasi.
+
+Opsional, agar APK bertanda tangan konsisten antar rilis, set secrets berikut di repositori:
+
+- `ANDROID_KEYSTORE_BASE64` — file keystore `.jks`/`.keystore` yang di-encode base64
+- `ANDROID_KEYSTORE_USER` — alias key (default saat generate: `neonpong`)
+- `ANDROID_KEYSTORE_PASSWORD` — password keystore/key
+
+Tanpa secret tersebut, CI membuat keystore sementara sehingga APK tetap bisa diinstal, tetapi tidak bisa memperbarui instalasi lama secara in-place.
+
 ## Lisensi & Aset
 
 - Kode dan aset di repositori ini dilisensikan di bawah **MIT License** — lihat [LICENSE](LICENSE).

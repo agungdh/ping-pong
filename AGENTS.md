@@ -94,6 +94,17 @@ Proyek ini open source dengan lisensi **MIT** dan harus tetap bebas masalah lega
 6. Jika suatu saat menambah aset/pihak ketiga, wajib: pastikan lisensinya kompatibel MIT, simpan salinan lisensinya, dan tambahkan bagian kredit di `README.md` (atau `THIRD_PARTY_NOTICES.md`).
 7. Jangan menghapus `LICENSE` atau header `SPDX-License-Identifier: MIT` di file source.
 
+## Build & Rilis
+
+- Workflow: `.github/workflows/build.yml`; definisi preset ekspor: `export_presets.cfg`.
+- Runner native tanpa QEMU: `ubuntu-24.04` (Linux x86_64/x86_32, Web, Android), `ubuntu-24.04-arm` (Linux arm64/arm32), `windows-2025` (Windows x86_64/x86_32), `windows-11-arm` (Windows arm64). Target 32-bit di-export oleh Godot native di runner terdekat, bukan emulasi.
+- Trigger tes: `push` semua branch, `pull_request`, `workflow_dispatch` → hasil hanya jadi artifact workflow (versi `0.0.0-dev.<run_number>`).
+- Trigger rilis: event `release: [published]` dengan tag SemVer `vX.Y.Z` (opsional suffix prerelease/build) → build semua target lalu upload 9 zip `neon-pong-<versi>-<target>.zip` ke release lewat `gh release upload`.
+- Android memakai JDK 17 + Android SDK (cmdline-tools, `platform-tools`, `build-tools;36.1.0`, `platforms;android-36`) dan APK universal untuk 4 ABI. Project setting `rendering/textures/vram_compression/import_etc2_astc=true` wajib aktif untuk ekspor Android.
+- Signing Android opsional lewat secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER`, `ANDROID_KEYSTORE_PASSWORD`; tanpa itu CI membuat keystore sementara.
+- Versi Godot di workflow: env `GODOT_VERSION` (`4.8-stable`); folder template diturunkan otomatis (`4.8.stable`).
+- Saat menambah target/arch baru: tambahkan preset di `export_presets.cfg`, entri matrix di workflow, dan pastikan nama template ada di file `export_templates.tpz` resmi Godot.
+
 ## Checklist Sebelum Commit
 
 - [ ] `godot --headless --path . --quit-after 90` bersih tanpa error/warning.
@@ -101,3 +112,4 @@ Proyek ini open source dengan lisensi **MIT** dan harus tetap bebas masalah lega
 - [ ] Tidak ada file sementara (`_*.gd`, screenshot, dsb.) yang ikut ter-commit.
 - [ ] Tidak ada aset pihak ketiga baru tanpa lisensi & atribusi yang jelas.
 - [ ] Konstanta baru ditaruh di `GameConfig` bila dipakai lebih dari satu tempat.
+- [ ] Jika mengubah `export_presets.cfg` / workflow, cek ekspor lokal atau jalankan workflow lewat `workflow_dispatch`.

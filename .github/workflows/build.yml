@@ -1,0 +1,327 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  meta:
+    name: Tentukan versi
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is_release: ${{ steps.version.outputs.is_release }}
+    steps:
+      - name: Validasi SemVer
+        id: version
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "release" ]; then
+            tag="$REF_NAME"
+            semver_re='^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+            if [[ ! "$tag" =~ $semver_re ]]; then
+              echo "::error::Tag rilis '$tag' bukan SemVer valid. Contoh: v1.2.3, 1.2.3, atau v1.2.3-rc.1"
+              exit 1
+            fi
+            version="${tag#v}"
+            is_release=true
+          else
+            version="0.0.0-dev.${RUN_NUMBER}"
+            is_release=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "is_release=$is_release" >> "$GITHUB_OUTPUT"
+          echo "Versi build: $version (release: $is_release)"
+
+  build:
+    name: ${{ matrix.target }}
+    needs: meta
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            os: ubuntu-24.04
+            editor: linux.x86_64
+            preset: Web
+            template: web_nothreads_release.zip
+            output: build/web/index.html
+          - target: android
+            os: ubuntu-24.04
+            editor: linux.x86_64
+            preset: Android
+            template: android_release.apk
+            output: build/android/neon-pong.apk
+          - target: linux-x86_64
+            os: ubuntu-24.04
+            editor: linux.x86_64
+            preset: Linux x86_64
+            template: linux_release.x86_64
+            output: build/linux-x86_64/neon-pong
+          - target: linux-x86_32
+            os: ubuntu-24.04
+            editor: linux.x86_64
+            preset: Linux x86_32
+            template: linux_release.x86_32
+            output: build/linux-x86_32/neon-pong
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            editor: linux.arm64
+            preset: Linux arm64
+            template: linux_release.arm64
+            output: build/linux-arm64/neon-pong
+          - target: linux-arm32
+            os: ubuntu-24.04-arm
+            editor: linux.arm64
+            preset: Linux arm32
+            template: linux_release.arm32
+            output: build/linux-arm32/neon-pong
+          - target: windows-x86_64
+            os: windows-2025
+            editor: win64.exe
+            preset: Windows x86_64
+            template: windows_release_x86_64.exe
+            output: build/windows-x86_64/neon-pong.exe
+          - target: windows-x86_32
+            os: windows-2025
+            editor: win64.exe
+            preset: Windows x86_32
+            template: windows_release_x86_32.exe
+            output: build/windows-x86_32/neon-pong.exe
+          - target: windows-arm64
+            os: windows-11-arm
+            editor: windows_arm64.exe
+            preset: Windows arm64
+            template: windows_release_arm64.exe
+            output: build/windows-arm64/neon-pong.exe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Setup Java 17 (Android)
+        if: matrix.target == 'android'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK (Android)
+        if: matrix.target == 'android'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;36.1.0 platforms;android-36'
+
+      - name: Install Godot & export template
+        shell: bash
+        env:
+          GODOT_ARCHIVE: ${{ matrix.editor }}
+          GODOT_TEMPLATE: ${{ matrix.template }}
+        run: |
+          set -euo pipefail
+          WORK="$PWD/.ci"
+          GODOT_DIR="$WORK/godot"
+          rm -rf "$GODOT_DIR"
+          mkdir -p "$GODOT_DIR" "$WORK"
+
+          curl -fsSL --retry 3 -o "$WORK/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_${GODOT_ARCHIVE}.zip"
+
+          python - "$WORK/godot.zip" "$GODOT_DIR" <<'PY'
+          import os, pathlib, sys, zipfile
+          src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(src) as z:
+              z.extractall(dst)
+              if os.name != "nt":
+                  for info in z.infolist():
+                      mode = (info.external_attr >> 16) & 0o777
+                      p = dst / info.filename
+                      if mode and p.is_file():
+                          p.chmod(mode)
+          PY
+
+          GODOT_BIN="$(find "$GODOT_DIR" -maxdepth 1 -type f -name 'Godot_*' ! -name '*console*' | head -n 1)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "::error::Binary Godot tidak ditemukan setelah ekstrak"
+            exit 1
+          fi
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            chmod +x "$GODOT_BIN"
+          fi
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version
+
+          TEMPLATES_DIR="$(python - <<'PY'
+          import os, pathlib
+          if os.name == "nt":
+              base = pathlib.Path(os.environ["APPDATA"]) / "Godot"
+          else:
+              base = pathlib.Path.home() / ".local" / "share" / "godot"
+          version = os.environ["GODOT_VERSION"].replace("-", ".")
+          print((base / "export_templates" / version).as_posix())
+          PY
+          )"
+          mkdir -p "$TEMPLATES_DIR"
+
+          curl -fsSL --retry 3 -o "$WORK/templates.tpz" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+
+          python - "$WORK/templates.tpz" "$TEMPLATES_DIR" "$GODOT_TEMPLATE" <<'PY'
+          import pathlib, shutil, sys, zipfile
+          src, dst, wanted = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+          dst.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(src) as z:
+              members = {}
+              for name in z.namelist():
+                  if name.endswith("/"):
+                      continue
+                  members.setdefault(name.split("/", 1)[1] if "/" in name else name, name)
+              for fname in ("version.txt", wanted):
+                  if fname not in members:
+                      if fname == wanted:
+                          sys.exit(f"Template '{wanted}' tidak ditemukan di dalam export templates")
+                      continue
+                  with z.open(members[fname]) as fsrc, open(dst / fname, "wb") as fdst:
+                      shutil.copyfileobj(fsrc, fdst)
+          print("Template terpasang:", wanted)
+          PY
+
+          rm -f "$WORK/godot.zip" "$WORK/templates.tpz"
+
+      - name: Siapkan keystore Android
+        if: matrix.target == 'android'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_DIR="$PWD/.ci/android"
+          mkdir -p "$KEYSTORE_DIR"
+          KEYSTORE_PATH="$KEYSTORE_DIR/release.keystore"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            KEYSTORE_USER="${ANDROID_KEYSTORE_USER:-neonpong}"
+            KEYSTORE_PASSWORD="${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD wajib diisi jika ANDROID_KEYSTORE_BASE64 diset}"
+          else
+            KEYSTORE_USER="neonpong"
+            KEYSTORE_PASSWORD="$(openssl rand -hex 20)"
+            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -alias "$KEYSTORE_USER" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" \
+              -dname "CN=Neon Pong, OU=Game, O=AgungDH, C=ID"
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diset; APK ditandatangani dengan keystore sementara."
+          fi
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$KEYSTORE_PATH"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$KEYSTORE_USER"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Import & export
+        shell: bash
+        env:
+          PRESET: ${{ matrix.preset }}
+          OUTPUT: ${{ matrix.output }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$OUTPUT")"
+          if [ "$PRESET" = "Android" ]; then
+            sed -i "s|^version/name=.*|version/name=\"${VERSION}\"|" export_presets.cfg
+            sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|" export_presets.cfg
+          fi
+          "$GODOT_BIN" --headless --path . --import
+          "$GODOT_BIN" --headless --path . --export-release "$PRESET" "$OUTPUT"
+          test -s "$OUTPUT"
+          ls -lh "$(dirname "$OUTPUT")"
+
+      - name: Buat arsip zip
+        shell: bash
+        env:
+          OUTPUT: ${{ matrix.output }}
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          SRC_DIR="$(dirname "$OUTPUT")"
+          ZIP_PATH="dist/neon-pong-${VERSION}-${TARGET}.zip"
+          mkdir -p dist
+          python - "$SRC_DIR" "$ZIP_PATH" <<'PY'
+          import pathlib, sys, zipfile
+          src, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(src.rglob("*")):
+                  if p.is_file() and p.suffix != ".idsig":
+                      z.write(p, p.relative_to(src).as_posix())
+          print(f"Arsip dibuat: {out} ({out.stat().st_size} bytes)")
+          PY
+          ls -lh "$ZIP_PATH"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: neon-pong-${{ needs.meta.outputs.version }}-${{ matrix.target }}
+          path: dist/neon-pong-${{ needs.meta.outputs.version }}-${{ matrix.target }}.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  release:
+    name: Upload ke GitHub Release
+    if: github.event_name == 'release' && needs.meta.outputs.is_release == 'true'
+    needs: [meta, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download semua artifact
+        uses: actions/download-artifact@v8
+        with:
+          pattern: neon-pong-${{ needs.meta.outputs.version }}-*
+          path: dist
+          merge-multiple: true
+
+      - name: Upload zip ke release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          count="$(find dist -maxdepth 1 -name '*.zip' | wc -l)"
+          if [ "$count" -ne 9 ]; then
+            echo "::error::Jumlah arsip zip tidak sesuai: $count (harus 9)"
+            exit 1
+          fi
+          gh release upload "$TAG" dist/*.zip --repo "$GH_REPO" --clobber
+          echo "Upload selesai untuk tag $TAG (versi $VERSION)"
