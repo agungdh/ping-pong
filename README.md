@@ -38,18 +38,41 @@ scripts/         script per tanggung jawab (main, world, ui, config, autoload)
 
 Detail arsitektur dan konvensi ada di [AGENTS.md](AGENTS.md).
 
+## Versi
+
+Versi proyek ada di `application/config/version` pada `project.godot` (saat ini `0.0.1`) dan ditampilkan di bagian bawah menu utama sebagai `v0.0.1`.
+
 ## Build & Rilis (GitHub Actions)
 
-Workflow `.github/workflows/build.yml` membangun semua target secara paralel di runner native (tanpa QEMU):
+Workflow `.github/workflows/build.yml` membangun semua target di satu runner `ubuntu-26.04` (x64). Godot melakukan cross-export memakai export template resmi, jadi tidak perlu runner Windows/ARM maupun QEMU:
 
 - **Web** — wasm32 (tanpa thread, bisa di-host di static hosting biasa)
 - **Android** — satu APK universal berisi `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`
 - **Linux** — `x86_64`, `x86_32`, `arm64`, `arm32`
 - **Windows** — `x86_64`, `x86_32`, `arm64`
 
-Setiap build menghasilkan satu arsip zip di artifact workflow. Build tes berjalan otomatis saat push/PR, atau manual lewat tab **Actions → Build → Run workflow**.
+Setiap build menghasilkan 9 arsip zip `neon-pong-<versi>-<target>.zip` di artifact workflow. Build tes berjalan otomatis saat push/PR, atau manual lewat tab **Actions → Build → Run workflow**. Build tes memakai versi `0.0.0-dev.<run_number>` (nilai di `project.godot` hanya dipatch saat build, tidak diubah di repo).
 
-Untuk merilis: buat **Release** di GitHub web UI dengan tag SemVer (contoh `v1.2.3`, `1.2.3`, atau `v1.2.3-rc.1`). Begitu release dipublikasikan, workflow otomatis membangun ulang semua target lalu mengunggah 9 file zip (`neon-pong-<versi>-<target>.zip`) ke halaman release tersebut. Tag yang bukan SemVer valid akan menggagalkan job validasi.
+### Membuat rilis & tag
+
+Gunakan tag berawalan `v` (konvensi umum, misalnya `v0.0.1`); workflow otomatis menghapus `v` sehingga versi di dalam game/APK menjadi `0.0.1`.
+
+Cara termudah lewat GitHub web UI:
+
+1. Buka **Releases → Draft a new release**.
+2. Isi **Tag**: `v0.0.1`, pilih **Create new tag on publish** dengan target branch utama.
+3. Isi judul/catatan rilis, lalu klik **Publish release**.
+
+Begitu release dipublikasikan, event `release: [published]` memicu workflow: job `meta` memvalidasi tag SemVer, semua target dibangun, lalu 9 zip diunggah otomatis ke release tersebut. Halaman release akan menampilkan zip sebagai asset.
+
+Alternatif lewat CLI (butuh remote & `gh` login):
+
+```bash
+git push origin master
+gh release create v0.0.1 --title "v0.0.1" --notes "Rilis awal"
+```
+
+Push tag biasa (`git tag v0.0.1 && git push origin v0.0.1`) tidak memicu build; workflow hanya jalan setelah Release dipublikasikan. Tag yang bukan SemVer valid (mis. `v1.0`) akan menggagalkan job validasi.
 
 Opsional, agar APK bertanda tangan konsisten antar rilis, set secrets berikut di repositori:
 

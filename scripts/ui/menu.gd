@@ -12,6 +12,7 @@ const START_SIZE := Vector2(260.0, 60.0)
 
 var _difficulty := 1
 var _time := 0.0
+var _version: String = str(ProjectSettings.get_setting("application/config/version", "dev"))
 
 
 func _ready() -> void:
@@ -111,3 +112,4 @@ func _draw() -> void:
 			Color(GameConfig.COL_TEXT, 0.5))
 	UiKit.text(self, "Enter / Klik MULAI  :  mulai     A-D atau 1-3  :  kesulitan     M  :  suara",
 			cx, 580.0, 14, Color(GameConfig.COL_TEXT, 0.34))
+	UiKit.text(self, "v%s" % _version, cx, 616.0, 13, Color(GameConfig.COL_TEXT, 0.3))

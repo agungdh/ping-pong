@@ -53,68 +53,9 @@ jobs:
           echo "Versi build: $version (release: $is_release)"
 
   build:
-    name: ${{ matrix.target }}
+    name: Build semua target (Linux x64 cross-export)
     needs: meta
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: web
-            os: ubuntu-26.04
-            editor: linux.x86_64
-            preset: Web
-            template: web_nothreads_release.zip
-            output: build/web/index.html
-          - target: android
-            os: ubuntu-26.04
-            editor: linux.x86_64
-            preset: Android
-            template: android_release.apk
-            output: build/android/neon-pong.apk
-          - target: linux-x86_64
-            os: ubuntu-26.04
-            editor: linux.x86_64
-            preset: Linux x86_64
-            template: linux_release.x86_64
-            output: build/linux-x86_64/neon-pong
-          - target: linux-x86_32
-            os: ubuntu-26.04
-            editor: linux.x86_64
-            preset: Linux x86_32
-            template: linux_release.x86_32
-            output: build/linux-x86_32/neon-pong
-          - target: linux-arm64
-            os: ubuntu-26.04-arm
-            editor: linux.arm64
-            preset: Linux arm64
-            template: linux_release.arm64
-            output: build/linux-arm64/neon-pong
-          - target: linux-arm32
-            os: ubuntu-26.04-arm
-            editor: linux.arm64
-            preset: Linux arm32
-            template: linux_release.arm32
-            output: build/linux-arm32/neon-pong
-          - target: windows-x86_64
-            os: windows-2025
-            editor: win64.exe
-            preset: Windows x86_64
-            template: windows_release_x86_64.exe
-            output: build/windows-x86_64/neon-pong.exe
-          - target: windows-x86_32
-            os: windows-2025
-            editor: win64.exe
-            preset: Windows x86_32
-            template: windows_release_x86_32.exe
-            output: build/windows-x86_32/neon-pong.exe
-          - target: windows-arm64
-            os: windows-11-arm
-            editor: windows_arm64.exe
-            preset: Windows arm64
-            template: windows_release_arm64.exe
-            output: build/windows-arm64/neon-pong.exe
-
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -124,24 +65,19 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Setup Java 17 (Android)
-        if: matrix.target == 'android'
+      - name: Setup Java 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK (Android)
-        if: matrix.target == 'android'
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools build-tools;36.1.0 platforms;android-36'
 
-      - name: Install Godot & export template
+      - name: Install Godot & semua export template
         shell: bash
-        env:
-          GODOT_ARCHIVE: ${{ matrix.editor }}
-          GODOT_TEMPLATE: ${{ matrix.template }}
         run: |
           set -euo pipefail
           WORK="$PWD/.ci"
@@ -150,19 +86,18 @@ jobs:
           mkdir -p "$GODOT_DIR" "$WORK"
 
           curl -fsSL --retry 3 -o "$WORK/godot.zip" \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_${GODOT_ARCHIVE}.zip"
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
 
           python - "$WORK/godot.zip" "$GODOT_DIR" <<'PY'
-          import os, pathlib, sys, zipfile
+          import pathlib, sys, zipfile
           src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
           with zipfile.ZipFile(src) as z:
               z.extractall(dst)
-              if os.name != "nt":
-                  for info in z.infolist():
-                      mode = (info.external_attr >> 16) & 0o777
-                      p = dst / info.filename
-                      if mode and p.is_file():
-                          p.chmod(mode)
+              for info in z.infolist():
+                  mode = (info.external_attr >> 16) & 0o777
+                  p = dst / info.filename
+                  if mode and p.is_file():
+                      p.chmod(mode)
           PY
 
           GODOT_BIN="$(find "$GODOT_DIR" -maxdepth 1 -type f -name 'Godot_*' ! -name '*console*' | head -n 1)"
@@ -170,30 +105,31 @@ jobs:
             echo "::error::Binary Godot tidak ditemukan setelah ekstrak"
             exit 1
           fi
-          if [ "$RUNNER_OS" != "Windows" ]; then
-            chmod +x "$GODOT_BIN"
-          fi
+          chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
           "$GODOT_BIN" --version
 
-          TEMPLATES_DIR="$(python - <<'PY'
-          import os, pathlib
-          if os.name == "nt":
-              base = pathlib.Path(os.environ["APPDATA"]) / "Godot"
-          else:
-              base = pathlib.Path.home() / ".local" / "share" / "godot"
-          version = os.environ["GODOT_VERSION"].replace("-", ".")
-          print((base / "export_templates" / version).as_posix())
-          PY
-          )"
+          TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION//-/.}"
           mkdir -p "$TEMPLATES_DIR"
 
           curl -fsSL --retry 3 -o "$WORK/templates.tpz" \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
 
-          python - "$WORK/templates.tpz" "$TEMPLATES_DIR" "$GODOT_TEMPLATE" <<'PY'
+          python - "$WORK/templates.tpz" "$TEMPLATES_DIR" <<'PY'
           import pathlib, shutil, sys, zipfile
-          src, dst, wanted = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+          src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+          wanted = [
+              "version.txt",
+              "web_nothreads_release.zip",
+              "android_release.apk",
+              "linux_release.x86_64",
+              "linux_release.x86_32",
+              "linux_release.arm64",
+              "linux_release.arm32",
+              "windows_release_x86_64.exe",
+              "windows_release_x86_32.exe",
+              "windows_release_arm64.exe",
+          ]
           dst.mkdir(parents=True, exist_ok=True)
           with zipfile.ZipFile(src) as z:
               members = {}
@@ -201,20 +137,18 @@ jobs:
                   if name.endswith("/"):
                       continue
                   members.setdefault(name.split("/", 1)[1] if "/" in name else name, name)
-              for fname in ("version.txt", wanted):
-                  if fname not in members:
-                      if fname == wanted:
-                          sys.exit(f"Template '{wanted}' tidak ditemukan di dalam export templates")
-                      continue
+              missing = [f for f in wanted if f not in members]
+              if missing:
+                  sys.exit(f"Template tidak ditemukan di dalam export templates: {missing}")
+              for fname in wanted:
                   with z.open(members[fname]) as fsrc, open(dst / fname, "wb") as fdst:
                       shutil.copyfileobj(fsrc, fdst)
-          print("Template terpasang:", wanted)
+          print("Template terpasang:", len(wanted))
           PY
 
           rm -f "$WORK/godot.zip" "$WORK/templates.tpz"
 
       - name: Siapkan keystore Android
-        if: matrix.target == 'android'
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -244,51 +178,88 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Import & export
+      - name: Terapkan versi ke proyek
         shell: bash
         env:
-          PRESET: ${{ matrix.preset }}
-          OUTPUT: ${{ matrix.output }}
           VERSION: ${{ needs.meta.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          mkdir -p "$(dirname "$OUTPUT")"
-          if [ "$PRESET" = "Android" ]; then
-            sed -i "s|^version/name=.*|version/name=\"${VERSION}\"|" export_presets.cfg
-            sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|" export_presets.cfg
+          sed -i "s|^config/version=.*|config/version=\"${VERSION}\"|" project.godot
+          sed -i "s|^version/name=.*|version/name=\"${VERSION}\"|" export_presets.cfg
+          sed -i "s|^version/code=.*|version/code=${RUN_NUMBER}|" export_presets.cfg
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            win_version="${VERSION}.0"
+            sed -i "s|^application/file_version=.*|application/file_version=\"${win_version}\"|" export_presets.cfg
+            sed -i "s|^application/product_version=.*|application/product_version=\"${win_version}\"|" export_presets.cfg
           fi
+          grep -n 'config/version' project.godot
+          grep -nE '^(version/name|version/code|application/(file|product)_version)=' export_presets.cfg | head -8
+
+      - name: Import & export semua target
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build
+          mkdir -p build
           "$GODOT_BIN" --headless --path . --import
-          "$GODOT_BIN" --headless --path . --export-release "$PRESET" "$OUTPUT"
-          test -s "$OUTPUT"
-          ls -lh "$(dirname "$OUTPUT")"
+          targets=(
+            "web|Web|build/web/index.html"
+            "android|Android|build/android/neon-pong.apk"
+            "linux-x86_64|Linux x86_64|build/linux-x86_64/neon-pong"
+            "linux-x86_32|Linux x86_32|build/linux-x86_32/neon-pong"
+            "linux-arm64|Linux arm64|build/linux-arm64/neon-pong"
+            "linux-arm32|Linux arm32|build/linux-arm32/neon-pong"
+            "windows-x86_64|Windows x86_64|build/windows-x86_64/neon-pong.exe"
+            "windows-x86_32|Windows x86_32|build/windows-x86_32/neon-pong.exe"
+            "windows-arm64|Windows arm64|build/windows-arm64/neon-pong.exe"
+          )
+          for spec in "${targets[@]}"; do
+            IFS='|' read -r target preset output <<< "$spec"
+            echo "=== Export $target ($preset) ==="
+            mkdir -p "$(dirname "$output")"
+            "$GODOT_BIN" --headless --path . --export-release "$preset" "$output"
+            test -s "$output"
+            ls -lh "$(dirname "$output")"
+          done
 
       - name: Buat arsip zip
         shell: bash
         env:
-          OUTPUT: ${{ matrix.output }}
-          TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          SRC_DIR="$(dirname "$OUTPUT")"
-          ZIP_PATH="dist/neon-pong-${VERSION}-${TARGET}.zip"
+          rm -rf dist
           mkdir -p dist
-          python - "$SRC_DIR" "$ZIP_PATH" <<'PY'
+          python - "$VERSION" <<'PY'
           import pathlib, sys, zipfile
-          src, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-              for p in sorted(src.rglob("*")):
-                  if p.is_file() and p.suffix != ".idsig":
-                      z.write(p, p.relative_to(src).as_posix())
-          print(f"Arsip dibuat: {out} ({out.stat().st_size} bytes)")
+          version = sys.argv[1]
+          build = pathlib.Path("build")
+          dist = pathlib.Path("dist")
+          expected = {
+              "web", "android",
+              "linux-x86_64", "linux-x86_32", "linux-arm64", "linux-arm32",
+              "windows-x86_64", "windows-x86_32", "windows-arm64",
+          }
+          targets = {p.name for p in build.iterdir() if p.is_dir()}
+          if targets != expected:
+              sys.exit(f"Target build tidak sesuai: ada={sorted(targets)} kurang={sorted(expected - targets)}")
+          for target in sorted(expected):
+              out = dist / f"neon-pong-{version}-{target}.zip"
+              src = build / target
+              with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+                  for p in sorted(src.rglob("*")):
+                      if p.is_file() and p.suffix != ".idsig":
+                          z.write(p, p.relative_to(src).as_posix())
+              print(f"Arsip dibuat: {out} ({out.stat().st_size} bytes)")
           PY
-          ls -lh "$ZIP_PATH"
+          ls -lh dist
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: neon-pong-${{ needs.meta.outputs.version }}-${{ matrix.target }}
-          path: dist/neon-pong-${{ needs.meta.outputs.version }}-${{ matrix.target }}.zip
+          name: neon-pong-${{ needs.meta.outputs.version }}
+          path: dist/*.zip
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -305,9 +276,8 @@ jobs:
       - name: Download semua artifact
         uses: actions/download-artifact@v8
         with:
-          pattern: neon-pong-${{ needs.meta.outputs.version }}-*
+          name: neon-pong-${{ needs.meta.outputs.version }}
           path: dist
-          merge-multiple: true
 
       - name: Upload zip ke release
         env:

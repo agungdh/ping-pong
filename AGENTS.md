@@ -97,13 +97,14 @@ Proyek ini open source dengan lisensi **MIT** dan harus tetap bebas masalah lega
 ## Build & Rilis
 
 - Workflow: `.github/workflows/build.yml`; definisi preset ekspor: `export_presets.cfg`.
-- Runner native tanpa QEMU: `ubuntu-26.04` (Linux x86_64/x86_32, Web, Android), `ubuntu-26.04-arm` (Linux arm64/arm32), `windows-2025` (Windows x86_64/x86_32), `windows-11-arm` (Windows arm64). Target 32-bit di-export oleh Godot native di runner terdekat, bukan emulasi.
+- Semua target di-build di satu runner `ubuntu-26.04` (x64) memakai cross-export Godot + export template resmi; tanpa QEMU dan tanpa runner Windows/ARM.
+- Versi proyek ada di `application/config/version` (`project.godot`) dan ditampilkan di menu utama. Build CI mem-patch `config/version` di working copy sesuai versi build; repo tidak berubah.
 - Trigger tes: `push` semua branch, `pull_request`, `workflow_dispatch` → hasil hanya jadi artifact workflow (versi `0.0.0-dev.<run_number>`).
-- Trigger rilis: event `release: [published]` dengan tag SemVer `vX.Y.Z` (opsional suffix prerelease/build) → build semua target lalu upload 9 zip `neon-pong-<versi>-<target>.zip` ke release lewat `gh release upload`.
+- Trigger rilis: event `release: [published]` dengan tag SemVer `vX.Y.Z` (opsional suffix prerelease/build) → build semua target lalu upload 9 zip `neon-pong-<versi>-<target>.zip` ke release lewat `gh release upload`. Disarankan tag berawalan `v` (mis. `v0.0.1`); prefix `v` dihapus dari versi build.
 - Android memakai JDK 17 + Android SDK (cmdline-tools, `platform-tools`, `build-tools;36.1.0`, `platforms;android-36`) dan APK universal untuk 4 ABI. Project setting `rendering/textures/vram_compression/import_etc2_astc=true` wajib aktif untuk ekspor Android.
 - Signing Android opsional lewat secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER`, `ANDROID_KEYSTORE_PASSWORD`; tanpa itu CI membuat keystore sementara.
 - Versi Godot di workflow: env `GODOT_VERSION` (`4.8-stable`); folder template diturunkan otomatis (`4.8.stable`).
-- Saat menambah target/arch baru: tambahkan preset di `export_presets.cfg`, entri matrix di workflow, dan pastikan nama template ada di file `export_templates.tpz` resmi Godot.
+- Saat menambah target/arch baru: tambahkan preset di `export_presets.cfg`, entri di daftar target workflow, dan pastikan nama template ada di file `export_templates.tpz` resmi Godot.
 
 ## Checklist Sebelum Commit
 
