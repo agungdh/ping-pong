@@ -215,7 +215,9 @@ jobs:
           set -euo pipefail
           rm -rf build
           mkdir -p build
-          "$GODOT_BIN" --headless --path . --import
+          # Jangan panggil `--export` terpisah untuk import di sini: pada checkout bersih
+          # (tanpa .godot & editor settings) `--import` bisa abort saat exit dengan
+          # GDExtension webrtc-native. Export pertama otomatis mengimpor proyek dengan aman.
           targets=(
             "web|Web|build/web/index.html"
             "android|Android|build/android/neon-pong.apk"
