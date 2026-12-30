@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name GameOverMenu
 extends Control
 ## Overlay akhir permainan: hasil menang/kalah, skor akhir, dan tombol aksi.

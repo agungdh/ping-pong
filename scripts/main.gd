@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 extends Node2D
 ## Pengendali utama: state machine, alur permainan, skor, dan efek.
 ## Node dunia & UI dihubungkan lewat signal; logika mereka ada di script masing-masing.

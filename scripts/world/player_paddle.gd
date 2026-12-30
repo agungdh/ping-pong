@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name PlayerPaddle
 extends Paddle
 ## Paddle pemain: dikendalikan mouse atau keyboard (W/S, panah atas/bawah).

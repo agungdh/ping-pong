@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name Particles
 extends Node2D
 ## Sistem partikel ringan untuk percikan saat bola memantul atau gol.

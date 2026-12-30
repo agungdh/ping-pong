@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name GameConfig
 extends RefCounted
 ## Pusat konstanta dan konfigurasi game.

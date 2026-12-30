@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 extends Node
 ## Autoload "Sfx": sintesis efek suara prosedural dan pool AudioStreamPlayer.
 ## Tidak butuh file audio apa pun; semua nada dibuat saat runtime.

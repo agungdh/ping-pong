@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name Paddle
 extends Node2D
 ## Dasar paddle: bentuk neon, kotak tabrakan, dan kilatan saat memantulkan bola.

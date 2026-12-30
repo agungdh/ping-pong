@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name Hud
 extends Control
 ## HUD dalam permainan: skor besar, label pemain/AI, reli, dan petunjuk tombol.

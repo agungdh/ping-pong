@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name MainMenu
 extends Control
 ## Layar menu utama: judul neon, pilih kesulitan, tombol mulai.

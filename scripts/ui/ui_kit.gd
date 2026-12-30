@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name UiKit
 extends RefCounted
 ## Helper gambar UI bersama: teks neon, tombol, pill, dan lapisan redup.

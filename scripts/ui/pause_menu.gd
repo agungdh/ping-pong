@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name PauseMenu
 extends Control
 ## Overlay pause: lanjut bermain atau kembali ke menu.

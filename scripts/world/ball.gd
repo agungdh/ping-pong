@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name Ball
 extends Node2D
 ## Bola: fisika gerak, pantulan dinding & paddle, jejak, dan efek visual.

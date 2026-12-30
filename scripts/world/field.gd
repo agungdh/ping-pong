@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name GameField
 extends Node2D
 ## Garis lapangan (border + garis tengah putus-putus) dan kilatan saat gol.

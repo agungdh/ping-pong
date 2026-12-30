@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name AIPaddle
 extends Paddle
 ## Paddle AI: memprediksi posisi bola (termasuk pantulan dinding) lalu bergerak

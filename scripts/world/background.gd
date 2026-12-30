@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 class_name Background
 extends Node2D
 ## Latar belakang neon: glow lembut, grid bergerak, dan ambient kiri/kanan.
