@@ -6,3 +6,6 @@
 /build/
 /dist/
 /.ci/
+
+# GDExtension webrtc-native diunduh saat build (lihat README), tidak di-commit
+/addons/

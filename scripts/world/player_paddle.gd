@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
 class_name PlayerPaddle
 extends Paddle
-## Paddle pemain: dikendalikan mouse atau keyboard (W/S, panah atas/bawah).
+## Paddle yang dikendalikan pemain lokal: mouse, sentuh (drag), atau keyboard (W/S, panah).
+## Hanya mengurus input target_y; posisi hasil simulasi diatur oleh Main/PongMatch.
 
 var enabled := false
 var target_y := 0.0
 
 
 func _ready() -> void:
-	color = GameConfig.COL_PLAYER
-	position = Vector2(GameConfig.PLAYER_X, GameConfig.field_center().y)
+	place(0)
 	target_y = position.y
 
 
@@ -26,9 +26,16 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		target_y = event.position.y
+	elif event is InputEventScreenTouch and event.pressed:
+		target_y = event.position.y
+	elif event is InputEventScreenDrag:
+		target_y = event.position.y
 
 
-func tick(delta: float) -> void:
+## Baca tombol keyboard dan perbarui target_y (tanpa menggerakkan posisi).
+func tick_input(delta: float) -> void:
+	if not enabled:
+		return
 	var axis := 0.0
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		axis -= 1.0
@@ -37,8 +44,3 @@ func tick(delta: float) -> void:
 	if axis != 0.0:
 		target_y += axis * GameConfig.PLAYER_KEY_SPEED * delta
 	target_y = clamp_y(target_y)
-	var prev := position.y
-	var weight := 1.0 - exp(-26.0 * delta)
-	position.y = clamp_y(lerpf(position.y, target_y, weight))
-	velocity_y = (position.y - prev) / maxf(delta, 0.0001)
-	tick_flash(delta)

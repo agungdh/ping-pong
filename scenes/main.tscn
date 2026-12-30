@@ -1,6 +1,7 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/net/net_client.gd" id="2_net"]
 [ext_resource type="PackedScene" path="res://scenes/world/background.tscn" id="2_bg"]
 [ext_resource type="PackedScene" path="res://scenes/world/field.tscn" id="3_field"]
 [ext_resource type="PackedScene" path="res://scenes/world/paddle_player.tscn" id="4_player"]
@@ -11,9 +12,15 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/menu.tscn" id="9_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="10_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over.tscn" id="11_over"]
+[ext_resource type="PackedScene" path="res://scenes/ui/online_menu.tscn" id="12_online"]
+[ext_resource type="PackedScene" path="res://scenes/ui/online_over.tscn" id="13_online_over"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
+
+[node name="Net" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2_net")
 
 [node name="Background" parent="." instance=ExtResource("2_bg")]
 
@@ -51,5 +58,13 @@ unique_name_in_owner = true
 visible = false
 
 [node name="GameOverMenu" parent="UI" instance=ExtResource("11_over")]
+unique_name_in_owner = true
+visible = false
+
+[node name="OnlineMenu" parent="UI" instance=ExtResource("12_online")]
+unique_name_in_owner = true
+visible = false
+
+[node name="OnlineOver" parent="UI" instance=ExtResource("13_online_over")]
 unique_name_in_owner = true
 visible = false

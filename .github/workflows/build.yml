@@ -17,6 +17,7 @@ concurrency:
 
 env:
   GODOT_VERSION: 4.8-stable
+  WEBRTC_NATIVE_VERSION: 1.2.2-stable
 
 jobs:
   meta:
@@ -59,6 +60,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Pasang GDExtension webrtc-native
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .ci
+          curl -fsSL --retry 3 -o .ci/webrtc-native.zip \
+            "https://github.com/godotengine/webrtc-native/releases/download/${WEBRTC_NATIVE_VERSION}/godot-extension-webrtc_native.zip"
+          unzip -q -o .ci/webrtc-native.zip -d .
+          rm -f .ci/webrtc-native.zip
+          test -f addons/webrtc_native/webrtc_native.gdextension
+          ls -lh addons/webrtc_native/lib | head -5
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -213,6 +226,7 @@ jobs:
             "windows-x86_64|Windows x86_64|build/windows-x86_64/neon-pong.exe"
             "windows-x86_32|Windows x86_32|build/windows-x86_32/neon-pong.exe"
             "windows-arm64|Windows arm64|build/windows-arm64/neon-pong.exe"
+            "server|Server Linux x86_64|build/server/neon-pong-server"
           )
           for spec in "${targets[@]}"; do
             IFS='|' read -r target preset output <<< "$spec"
@@ -240,6 +254,7 @@ jobs:
               "web", "android",
               "linux-x86_64", "linux-x86_32", "linux-arm64", "linux-arm32",
               "windows-x86_64", "windows-x86_32", "windows-arm64",
+              "server",
           }
           targets = {p.name for p in build.iterdir() if p.is_dir()}
           if targets != expected:
@@ -289,8 +304,8 @@ jobs:
           set -euo pipefail
           ls -lh dist
           count="$(find dist -maxdepth 1 -name '*.zip' | wc -l)"
-          if [ "$count" -ne 9 ]; then
-            echo "::error::Jumlah arsip zip tidak sesuai: $count (harus 9)"
+          if [ "$count" -ne 10 ]; then
+            echo "::error::Jumlah arsip zip tidak sesuai: $count (harus 10)"
             exit 1
           fi
           gh release upload "$TAG" dist/*.zip --repo "$GH_REPO" --clobber

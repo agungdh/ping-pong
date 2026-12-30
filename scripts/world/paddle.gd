@@ -1,11 +1,23 @@
 # SPDX-License-Identifier: MIT
 class_name Paddle
 extends Node2D
-## Dasar paddle: bentuk neon, kotak tabrakan, dan kilatan saat memantulkan bola.
+## Dasar paddle: bentuk neon, kotak tabrakan, posisi sisi, dan kilatan saat memantulkan bola.
 
 var color := GameConfig.COL_PLAYER
+var side := 0
 var velocity_y := 0.0
 var flash := 0.0
+
+
+## Tempatkan paddle di sisi kiri (0) atau kanan (1) dengan warna aksen masing-masing.
+func place(new_side: int) -> void:
+	side = clampi(new_side, 0, 1)
+	color = GameConfig.COL_PLAYER if side == 0 else GameConfig.COL_AI
+	var x := GameConfig.PLAYER_X if side == 0 else GameConfig.AI_X
+	position = Vector2(x, GameConfig.field_center().y)
+	velocity_y = 0.0
+	flash = 0.0
+	queue_redraw()
 
 
 func get_rect() -> Rect2:
@@ -20,6 +32,13 @@ func clamp_y(y: float) -> float:
 func bump() -> void:
 	flash = 1.0
 	queue_redraw()
+
+
+## Terapkan posisi hasil simulasi/prediksi ke node.
+func apply_y(y: float, vy: float, delta: float) -> void:
+	position.y = y
+	velocity_y = vy
+	tick_flash(delta)
 
 
 func tick_flash(delta: float) -> void:
